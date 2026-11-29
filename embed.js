@@ -2,8 +2,10 @@
 // hide the controls after HIDE_MS without mouse movement (YouTube waits ~3s+), and force the best quality.
 const HIDE_MS = 1000;
 
-const q = new URLSearchParams(location.search);
-if (q.has('t2y')) {
+// Inside the if: volume.js runs in this same page world and already has a top-level `q`, and a second
+// top-level const of the same name throws and kills this whole script.
+if (new URLSearchParams(location.search).has('t2y')) {
+  const q = new URLSearchParams(location.search);
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
   // Apply once per new best level, so a quality picked by hand afterwards sticks.
   let applied;
