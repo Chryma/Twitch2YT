@@ -2,7 +2,8 @@
 // hide the controls after HIDE_MS without mouse movement (YouTube waits ~3s+), and force the best quality.
 const HIDE_MS = 1000;
 
-if (new URLSearchParams(location.search).has('t2y')) {
+const q = new URLSearchParams(location.search);
+if (q.has('t2y')) {
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
   // Apply once per new best level, so a quality picked by hand afterwards sticks.
   let applied;
@@ -27,17 +28,20 @@ if (new URLSearchParams(location.search).has('t2y')) {
   addEventListener('pause', wake, true);
   root.addEventListener('mouseleave', () => { clearTimeout(timer); root.classList.add('t2y-idle'); });
 
-  // Pause then play on a live stream jumps back to live. Seeking (while playing or paused) keeps the
-  // chosen spot, so scrubbing back still works.
-  let toLive = false;
-  addEventListener('pause', () => { toLive = true; }, true);
-  addEventListener('seeked', () => { toLive = false; }, true);
-  addEventListener('playing', () => { // not 'play': YouTube ignores a seek that early
-    const p = document.getElementById('movie_player');
-    if (!toLive || !p?.getVideoData?.().isLive) return;
-    toLive = false;
-    p.seekTo(p.getDuration(), true);
-  }, true);
+  // With "Resume from live" on (the popup; content.js passes it as ?live=1), pause then play on a live stream jumps
+  // back to live. Only if you resume where you paused: scrubbing to another spot (while paused) keeps that spot.
+  // Not a 'seeked' check: YouTube re-seeks to the paused spot itself when resuming after a long pause.
+  if (q.get('live') === '1') {
+    let pausedAt = null;
+    addEventListener('pause', e => { pausedAt = e.target.currentTime; }, true);
+    addEventListener('playing', e => { // not 'play': YouTube ignores a seek that early
+      const p = document.getElementById('movie_player');
+      if (pausedAt === null || !p?.getVideoData?.().isLive) return;
+      const resumedInPlace = Math.abs(e.target.currentTime - pausedAt) < 3;
+      pausedAt = null;
+      if (resumedInPlace) p.seekTo(p.getDuration(), true);
+    }, true);
+  }
 
   // Scroll over the player to change volume, like the Twitch scroll-volume extension (it can't see into our frame).
   const osd = document.createElement('div');

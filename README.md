@@ -29,7 +29,7 @@ YouTube and Kick share one remembered volume. Kick's embed plays at up to 720p, 
 - Always plays at the best available quality (the embed's "auto" setting tends to stop at 720p).
 - The player controls hide after 1 second without mouse movement.
 - Scroll over the player to change the volume in 2% steps.
-- Pausing and then playing a live stream jumps back to live. Seeking still lets you scrub back.
+- Pausing and then playing a YouTube live jumps back to live (turn off "Resume from live" in the popup to carry on where you paused). Scrubbing to another spot while paused keeps that spot.
 
 ## Also
 

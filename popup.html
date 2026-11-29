@@ -23,6 +23,9 @@
   .row button:hover { color: var(--text); }
   .empty, footer { color: var(--dim); font-size: 12px; }
   footer { font-size: 11px; }
+  label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  label small { display: block; color: var(--dim); font-size: 11px; }
+  label input { accent-color: var(--a1); }
 </style>
 <header>
   <img src="icons/icon48.png" alt="">
@@ -37,5 +40,7 @@
   </form>
   <div id="list"></div>
 </div>
+<div class="card"><label><input type="checkbox" id="resumeLive">
+  <span>Resume from live<small>After pausing a YouTube live, play jumps to the live edge instead of where you paused.</small></span></label></div>
 <footer>Click a channel to edit it.</footer>
 <script src="popup.js"></script>

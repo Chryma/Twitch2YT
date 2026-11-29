@@ -53,4 +53,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, async ([tab]) => {
   $('swap').onclick = () => { chrome.tabs.sendMessage(tab.id, 'toggle'); window.close(); };
 });
 
+chrome.storage.sync.get({ resumeLive: true }, r => { $('resumeLive').checked = r.resumeLive; });
+$('resumeLive').onchange = e => chrome.storage.sync.set({ resumeLive: e.target.checked });
+
 render();
