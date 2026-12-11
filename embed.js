@@ -6,16 +6,6 @@ const HIDE_MS = 1000;
 // top-level const of the same name throws and kills this whole script.
 if (new URLSearchParams(location.search).has('t2y')) {
   const q = new URLSearchParams(location.search);
-  // YouTube gives this embed H.264, which tops out at 1080p, even when the live also has 1440p in VP9.
-  // With "Allow 1440p" on (the popup; content.js passes ?vp9=1), hide H.264 so the player takes VP9 and its
-  // higher levels. Has to run at document_start, before the player checks what the browser can play.
-  if (q.get('vp9') === '1') {
-    const isType = MediaSource.isTypeSupported;
-    MediaSource.isTypeSupported = t => !/avc1/.test(t) && isType.call(MediaSource, t);
-    const mc = navigator.mediaCapabilities, info = mc.decodingInfo.bind(mc);
-    mc.decodingInfo = c => /avc1/.test(c?.video?.contentType)
-      ? Promise.resolve({ supported: false, smooth: false, powerEfficient: false }) : info(c);
-  }
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
   // Apply once per new best level, so a quality picked by hand afterwards sticks.
   let applied;
