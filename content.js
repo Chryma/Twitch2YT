@@ -1,5 +1,6 @@
 const YT_RE = /https?:\/\/(?:www\.)?youtube\.com\/(?:@[\w.-]+|channel\/UC[\w-]+|c\/[\w.-]+|user\/[\w.-]+)/i;
 const KICK_RE = /https?:\/\/(?:www\.)?kick\.com\/[\w-]+/i;
+const VIDEO_RE = /youtu(?:\.be\/|be\.com\/(?:watch\?(?:.*&)?v=|live\/))([\w-]{11})/i;
 
 // Only a channel's own page (/name) is its live stream; /name/clip/..., /name/videos etc. stay on Twitch.
 const channel = () => /^\/[^/]+\/?$/.test(location.pathname) ? location.pathname.split('/')[1].toLowerCase() : null;
@@ -43,13 +44,15 @@ document.documentElement.appendChild(document.createElement('style')).textConten
 const btn = document.createElement('button');
 btn.className = 't2y-btn';
 btn.onclick = () => toggle();
+btn.oncontextmenu = e => { e.preventDefault(); change(); };
 const btnText = document.createElement('span');
 let prefKick = false; // this channel's first saved choice is Kick, so the button says Kick
 const label = () => {
   const kick = !frame && prefKick;
   btn.replaceChildren(frame ? TW_ICON : kick ? KICK_ICON : YT_ICON, btnText);
   btnText.textContent = frame ? 'Switch to Twitch' : kick ? 'Switch to Kick' : 'Switch to YouTube';
-  btn.title = frame ? 'Back to the Twitch stream' : 'Swap to the streamer\'s YouTube or Kick live';
+  btn.title = (frame ? 'Back to the Twitch stream' : 'Swap to the streamer\'s YouTube or Kick live') +
+    '\nRight-click: change the channel, or paste a YouTube video link';
 };
 label();
 
@@ -80,12 +83,14 @@ async function saved(ch) {
   return { auto, urls: [s['yt:' + ch], s['kick:' + ch]].filter(Boolean).sort((a, b) => (b === auto) - (a === auto)) };
 }
 
-// Nothing saved for ch yet: ask, pre-filled from a link on the page or the same name on YouTube.
-async function addUrl(ch) {
-  const found = [...document.querySelectorAll('a[href*="youtube.com/"],a[href*="kick.com/"]')]
+// Ask for ch's channel, pre-filled with current, else a link on the page, else the same name on YouTube.
+// From the right-click change, a YouTube video link is also accepted and returned as is, unsaved.
+async function addUrl(ch, current, fromChange) {
+  const found = current || [...document.querySelectorAll('a[href*="youtube.com/"],a[href*="kick.com/"]')]
     .map(a => a.href.match(YT_RE)?.[0] || a.href.match(KICK_RE)?.[0]).find(Boolean);
-  const input = prompt(`YouTube or Kick channel for ${ch} (YouTube URL or @handle, or kick.com/name):`, found || '@' + ch)?.trim();
+  const input = prompt(`YouTube or Kick channel for ${ch} (YouTube URL or @handle, or kick.com/name${fromChange ? ', or a YouTube video link to play just that stream' : ''}):`, found || '@' + ch)?.trim();
   if (!input) return null;
+  if (fromChange && VIDEO_RE.test(input)) return input;
   const url = input.startsWith('@') ? 'https://www.youtube.com/' + input : /^(www\.)?kick\.com\//i.test(input) ? 'https://' + input : input;
   const key = KICK_RE.test(url) ? 'kick:' : YT_RE.test(url) ? 'yt:' : null;
   if (!key) return alert('Not a YouTube or Kick channel URL'), null;
@@ -143,6 +148,26 @@ async function toggle() {
   prefKick = KICK_RE.test(url);
   show(findPlayer(), src);
   chrome.storage.sync.set({ ['auto:' + ch]: url });
+}
+
+// Right-click on the button: swap to a different channel (saved for next time), or to one video (this time only),
+// e.g. when the channel runs several lives and the wrong one played.
+async function change() {
+  if (!alive()) return;
+  const ch = channel();
+  if (!ch || !findPlayer()) return alert('No Twitch player on this page');
+  const { urls, auto } = await saved(ch);
+  const url = await addUrl(ch, (typeof auto === 'string' && auto) || urls[0], true);
+  if (!url || channel() !== ch) return;
+  const vid = url.match(VIDEO_RE)?.[1];
+  const src = vid ? `https://www.youtube.com/embed/${vid}?autoplay=1` : await chrome.runtime.sendMessage(url);
+  if (!src) return alert(`${ch} isn't live right now on ${url}`);
+  const player = findPlayer();
+  if (channel() !== ch || !player) return;
+  frame?.remove();
+  prefKick = KICK_RE.test(url);
+  show(player, src);
+  if (!vid) chrome.storage.sync.set({ ['auto:' + ch]: url });
 }
 
 // Channels left on YouTube last time: look the stream up as the page starts loading, keep Twitch hidden

@@ -18,6 +18,7 @@ To update, replace the folder with the new version and click the reload icon on 
 - A channel can have both a YouTube and a Kick channel saved (add the second one in the popup). The button then plays whichever is live, trying the one you used last first.
 - The first time you open a channel you haven't set up, it checks once whether YouTube's `@<same name>` or `kick.com/<same name>` is live, and if so offers to switch in a small box at the top right. Each channel is only checked once, live or not, so after that use the button or the popup.
 - Click **Switch to Twitch** to switch back.
+- Right-click the button to change the channel, or paste a YouTube video link to play that one stream instead (for channels running several lives at once, it picks the one with the most viewers). A video link is for this time only; a channel is saved.
 - Twitch stays paused and silent underneath the YouTube player, including when you move between channels. Switching back to Twitch, or moving to a channel without YouTube, brings its sound back.
 - If you leave a channel on YouTube, it opens straight into YouTube the next time you visit it. Switching back to Twitch turns that off.
 - The popup lists your saved channels. Click a channel to edit it, or click ✕ to remove it. Saved channels sync through your browser account.
