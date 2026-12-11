@@ -55,5 +55,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, async ([tab]) => {
 
 chrome.storage.sync.get({ resumeLive: true }, r => { $('resumeLive').checked = r.resumeLive; });
 $('resumeLive').onchange = e => chrome.storage.sync.set({ resumeLive: e.target.checked });
+chrome.storage.sync.get({ vp9: true }, r => { $('vp9').checked = r.vp9; });
+$('vp9').onchange = e => chrome.storage.sync.set({ vp9: e.target.checked });
 
 render();
