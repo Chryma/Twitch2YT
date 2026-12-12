@@ -116,9 +116,9 @@ let ytVol;
 chrome.storage.local.get('vol').then(r => { ytVol = r.vol; });
 // Popup's "Resume from live" setting, passed to embed.js in the URL (it runs in the page world, no chrome.storage).
 let resumeLive = true;
-// And its "Full YouTube page" setting: go to the real watch page (up to 1440p, see watch.js) instead of embedding.
-let fullPage = true;
-chrome.storage.sync.get({ resumeLive, fullPage }).then(r => { ({ resumeLive, fullPage } = r); });
+// And its "Full YouTube player" setting: frame the real watch page (up to 1440p, see watch.js) instead of the embed.
+let fullPlayer = true;
+chrome.storage.sync.get({ resumeLive, fullPlayer }).then(r => { ({ resumeLive, fullPlayer } = r); });
 addEventListener('message', e => {
   if (!/^https:\/\/(www\.youtube|player\.kick)\.com$/.test(e.origin) || e.source !== frame?.contentWindow || !Number.isInteger(e.data?.t2yVol)) return;
   if (e.data.t2yVol !== ytVol && chrome.runtime?.id) chrome.storage.local.set({ vol: ytVol = e.data.t2yVol });
@@ -127,14 +127,11 @@ addEventListener('message', e => {
 function show(player, src) {
   offer.remove();
   document.querySelector('video')?.pause();
-  const vid = fullPage && src.match(/youtube\.com\/embed\/([\w-]{11})/)?.[1];
-  if (vid) {
-    document.documentElement.appendChild(hold); // keeps Twitch silent until the page is gone
-    // replace, not assign: Back to this channel would only bounce you to YouTube again.
-    return location.replace(`https://www.youtube.com/watch?v=${vid}#t2y=${channel()}&live=${+resumeLive}`);
-  }
   frame = document.createElement('iframe');
-  frame.src = `${src}&t2y${ytVol != null ? '&vol=' + ytVol : ''}&live=${+resumeLive}`;
+  if (fullPlayer) src = src.replace(/youtube\.com\/embed\/([\w-]{11})\?/, 'youtube.com/watch?v=$1&');
+  const opts = `&t2y${ytVol != null ? '&vol=' + ytVol : ''}&live=${+resumeLive}`;
+  frame.name = opts; // the watch page drops these from its URL; the name survives that and reloads (see volume.js)
+  frame.src = src + opts;
   frame.allow = 'autoplay; fullscreen; picture-in-picture';
   frame.allowFullscreen = true;
   frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#000';
@@ -282,14 +279,15 @@ document.addEventListener('click', e => {
 let last = location.pathname;
 sortByViewers(true);
 mountButton();
-// "Switch to Twitch" on the full YouTube page (watch.js) comes back here with #t2y-off.
-if (location.hash === '#t2y-off' && channel()) {
-  history.replaceState(history.state, '', location.pathname + location.search);
-  chrome.storage.sync.remove('auto:' + channel()).then(checkAuto);
-} else checkAuto();
+checkAuto();
 // Also run from the play listener: Twitch starts the new channel before the 1s tick would notice the nav.
 function onNav() {
   if (location.pathname === last) return;
   last = location.pathname; sortByViewers(); restore(); checkAuto();
 }
-setInterval(() => { mountButton(); onNav(); }, 1000);
+setInterval(() => {
+  mountButton();
+  onNav();
+  // Twitch sometimes rebuilds its player just after the page loads, taking our frame with it.
+  if (frame && !frame.isConnected) findPlayer()?.appendChild(frame);
+}, 1000);

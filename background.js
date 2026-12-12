@@ -1,9 +1,3 @@
-// Twitch chat on the full YouTube page (watch.js) is a third-party frame, so browsers that block third-party cookies
-// (Brave by default) would show it logged out. Allow Twitch's cookies there, and only inside youtube.com.
-chrome.runtime.onInstalled.addListener(() => chrome.contentSettings.cookies.set({
-  primaryPattern: 'https://*.twitch.tv/*', secondaryPattern: 'https://www.youtube.com/*', setting: 'allow',
-}));
-
 // Resolves a YouTube or Kick channel URL to an embed URL for its current live stream (null if offline).
 chrome.runtime.onMessage.addListener((url, _, reply) => {
   const kick = url.match(/kick\.com\/([\w-]+)/i)?.[1];

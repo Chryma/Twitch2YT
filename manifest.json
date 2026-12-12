@@ -1,17 +1,27 @@
 {
   "manifest_version": 3,
   "name": "Twitch to YouTube",
-  "version": "1.4",
+  "version": "1.5",
   "description": "Swaps a Twitch stream for the streamer's YouTube live.",
+  "minimum_chrome_version": "145",
   "permissions": [
     "storage",
-    "contentSettings"
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://www.twitch.tv/*",
     "https://kick.com/*"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "frame",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
   "background": {
     "service_worker": "background.js"
   },
@@ -40,16 +50,6 @@
     },
     {
       "matches": [
-        "https://www.youtube.com/watch*"
-      ],
-      "js": [
-        "watch.js"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": [
         "https://www.youtube.com/watch*",
         "https://www.youtube.com/embed/*"
       ],
@@ -61,6 +61,7 @@
     },
     {
       "matches": [
+        "https://www.youtube.com/watch*",
         "https://www.youtube.com/embed/*"
       ],
       "js": [
@@ -76,6 +77,17 @@
       ],
       "js": [
         "volume.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/watch*"
+      ],
+      "js": [
+        "watch.js"
       ],
       "run_at": "document_start",
       "all_frames": true,

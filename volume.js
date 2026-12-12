@@ -1,10 +1,12 @@
-// Runs inside our YouTube or Kick embed at document_start (page world, for the player API).
+// Runs inside our YouTube or Kick player at document_start (page world, for the player API).
 // The YouTube embed autoplays at 100% until YouTube or Enhancer for YouTube applies a saved level a moment later,
 // and Kick's always starts at 60%. Both share one saved volume.
-// content.js passes your last Twitch2YT volume in the URL (?vol=); until you touch the player nothing can go
+// content.js passes your last Twitch2YT volume in the URL and the frame's name (vol=); until you touch the player nothing can go
 // louder than that, and once you do, whatever you set is sent back up to be saved.
-const q = new URLSearchParams(location.search);
-if (q.has('t2y')) {
+// Also loads on ordinary YouTube watch pages, so nothing here may be a top-level const: that would be a page global there.
+if ((location.search + window.name).includes('&t2y')) {
+  const q = new URLSearchParams(location.search.includes('&t2y') ? location.search : window.name);
+  window.t2yOptions = q; // for embed.js
   const saved = +(q.get('vol') ?? 10);
   let touched = false;
   for (const t of ['wheel', 'mousedown', 'keydown']) addEventListener(t, () => { touched = true; }, true);

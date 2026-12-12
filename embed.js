@@ -1,39 +1,46 @@
-// Runs inside our YouTube embed, and on the full watch page set up by watch.js (page world, so it can call the player API):
+// Runs inside our YouTube player, full or embed (page world, so it can call the player API):
 // hide the controls after HIDE_MS without mouse movement (YouTube waits ~3s+), and force the best quality.
-const HIDE_MS = 1000;
 
-// Inside a function: volume.js runs in this same page world and already has a top-level `q`, and a second
-// top-level const of the same name throws and kills this whole script.
-(() => {
-  const q = new URLSearchParams(location.search);
-  const watch = window.t2yWatch;
-  if (!watch && !q.has('t2y')) return;
-  // The watch page has other videos too: hover previews, and whatever you click on next.
-  const ours = el => !watch || (watch.on() && !!el?.closest('#movie_player'));
+// Set by volume.js, which runs first. No top-level consts here either (see there).
+if (window.t2yOptions) {
+  const q = window.t2yOptions, HIDE_MS = 1000;
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
   // Apply once per new best level, so a quality picked by hand afterwards sticks.
   let applied;
   setInterval(() => {
     const p = document.getElementById('movie_player');
-    if (!ours(p) || p?.classList.contains('ad-showing')) return; // during an ad the player ignores the setting
+    if (p?.classList.contains('ad-showing')) return; // during an ad the player ignores the setting
     const best = p?.getAvailableQualityLevels?.()[0];
     if (best && best !== 'auto' && best !== applied) { p.setPlaybackQualityRange(best, best); applied = best; }
   }, 2000);
 
+  document.documentElement.appendChild(document.createElement('style')).textContent =
+    'html.t2y-idle :is(ytm-custom-control,.ytp-chrome-bottom,.ytp-chrome-top,.ytp-gradient-bottom,.ytp-gradient-top)' +
+    '{opacity:0!important;transition:opacity .2s}html.t2y-idle *{cursor:none!important}';
+  const root = document.documentElement;
+  let timer;
+  const wake = () => {
+    root.classList.remove('t2y-idle');
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!document.querySelector('video')?.paused) root.classList.add('t2y-idle'); }, HIDE_MS);
+  };
+  addEventListener('mousemove', wake, true);
+  addEventListener('mousedown', wake, true);
+  addEventListener('pause', wake, true);
+  root.addEventListener('mouseleave', () => { clearTimeout(timer); root.classList.add('t2y-idle'); });
+
   // With "Resume from live" on (the popup; content.js passes it as ?live=1), pause then play on a live stream jumps
   // back to live. Only if you resume where you paused: scrubbing to another spot (while paused) keeps that spot.
   // Not a 'seeked' check: YouTube re-seeks to the paused spot itself when resuming after a long pause.
-  // Our video is only ever a live (background.js resolves /live), so no isLive check.
-  const resumeLive = watch ? watch.live : q.get('live') === '1';
-  console.log('[t2y] resume from live:', resumeLive);
-  if (resumeLive) {
+  // This player only ever shows a live (background.js resolves /live), so no isLive check.
+  console.log('[t2y] resume from live:', q.get('live') === '1');
+  if (q.get('live') === '1') {
     // Only a real pause counts. Seeking back while playing makes YouTube pause/play the <video> itself for a
     // moment, which looked like "paused and resumed in place" and yanked you back to live. So skip pauses that
     // come with a seek, and pauses held under a second.
     let pausedAt = null, pausedTime = 0, seekTime = 0;
     addEventListener('seeking', () => { seekTime = Date.now(); }, true);
     addEventListener('pause', e => {
-      if (!ours(e.target)) return;
       const fromSeek = e.target.seeking || Date.now() - seekTime < 1000;
       console.log('[t2y] paused at', e.target.currentTime, fromSeek ? '(from a seek, ignored)' : '');
       if (fromSeek) return; // ignore, don't clear: YouTube's own re-seek on a long-pause resume lands here too
@@ -41,7 +48,7 @@ const HIDE_MS = 1000;
       pausedTime = Date.now();
     }, true);
     addEventListener('playing', e => { // not 'play': YouTube ignores a seek that early
-      if (pausedAt === null || !ours(e.target)) return;
+      if (pausedAt === null) return;
       const p = document.getElementById('movie_player');
       const resumedInPlace = Math.abs(e.target.currentTime - pausedAt) < 3;
       const held = Date.now() - pausedTime;
@@ -59,23 +66,6 @@ const HIDE_MS = 1000;
       }, 1500);
     }, true);
   }
-
-  if (watch) return; // the rest would take over the whole page, not just the player
-
-  document.documentElement.appendChild(document.createElement('style')).textContent =
-    'html.t2y-idle :is(ytm-custom-control,.ytp-chrome-bottom,.ytp-chrome-top,.ytp-gradient-bottom,.ytp-gradient-top)' +
-    '{opacity:0!important;transition:opacity .2s}html.t2y-idle *{cursor:none!important}';
-  const root = document.documentElement;
-  let timer;
-  const wake = () => {
-    root.classList.remove('t2y-idle');
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (!document.querySelector('video')?.paused) root.classList.add('t2y-idle'); }, HIDE_MS);
-  };
-  addEventListener('mousemove', wake, true);
-  addEventListener('mousedown', wake, true);
-  addEventListener('pause', wake, true);
-  root.addEventListener('mouseleave', () => { clearTimeout(timer); root.classList.add('t2y-idle'); });
 
   // Scroll over the player to change volume, like the Twitch scroll-volume extension (it can't see into our frame).
   const osd = document.createElement('div');
@@ -97,4 +87,4 @@ const HIDE_MS = 1000;
     osdTimer = setTimeout(() => { osd.style.opacity = 0; }, 1000);
     wake();
   }, { capture: true, passive: false });
-})();
+}
