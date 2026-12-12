@@ -4,6 +4,32 @@
 // Set by volume.js, which runs first. No top-level consts here either (see there).
 if (window.t2yOptions) {
   const q = window.t2yOptions, HIDE_MS = 1000;
+  const goLive = p => {
+    // seekToLiveHead is what YouTube's own Live button does. getDuration() goes stale while paused (it stays
+    // near where you paused), so seekTo(getDuration()) landed ~where you already were.
+    p.seekToLiveHead ? p.seekToLiveHead() : p.seekTo(p.getDuration(), true);
+    // If that didn't take, press the player's own Live badge.
+    setTimeout(() => {
+      const atHead = p.isAtLiveHead?.();
+      console.log('[t2y] at live head after jump:', atHead);
+      if (atHead === false) document.querySelector('.ytp-live-badge')?.click();
+    }, 1500);
+  };
+
+  // YouTube's full player can open a live at 00:00 instead of at the live edge. Once it's playing, send it to live,
+  // trying a few times in case it isn't ready yet. Not after you've used the seek bar or a key: then the spot is your choice.
+  // isLive: a video link pasted into the right-click prompt may not be a live.
+  let tries = 5;
+  addEventListener('keydown', () => { tries = 0; }, true);
+  addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) tries = 0; }, true);
+  setInterval(() => {
+    const p = document.getElementById('movie_player');
+    if (!tries || p?.getPlayerState?.() !== 1 || p.classList.contains('ad-showing')) return;
+    if (!p.getVideoData().isLive || p.isAtLiveHead()) { tries = 0; return; }
+    tries--;
+    goLive(p);
+  }, 2000);
+
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
   // Apply once per new best level, so a quality picked by hand afterwards sticks.
   let applied;
@@ -55,15 +81,7 @@ if (window.t2yOptions) {
       console.log('[t2y] resumed', { pausedAt, now: e.target.currentTime, resumedInPlace, held });
       pausedAt = null;
       if (!resumedInPlace || held < 1000) return;
-      // seekToLiveHead is what YouTube's own Live button does. getDuration() goes stale while paused (it stays
-      // near where you paused), so seekTo(getDuration()) landed ~where you already were.
-      p.seekToLiveHead ? p.seekToLiveHead() : p.seekTo(p.getDuration(), true);
-      // If that didn't take, press the player's own Live badge.
-      setTimeout(() => {
-        const atHead = p.isAtLiveHead?.();
-        console.log('[t2y] at live head after jump:', atHead);
-        if (atHead === false) document.querySelector('.ytp-live-badge')?.click();
-      }, 1500);
+      goLive(p);
     }, true);
   }
 
