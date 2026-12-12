@@ -53,7 +53,9 @@ chrome.tabs.query({ active: true, currentWindow: true }, async ([tab]) => {
   $('swap').onclick = () => { chrome.tabs.sendMessage(tab.id, 'toggle'); window.close(); };
 });
 
-chrome.storage.sync.get({ resumeLive: true }, r => { $('resumeLive').checked = r.resumeLive; });
-$('resumeLive').onchange = e => chrome.storage.sync.set({ resumeLive: e.target.checked });
+for (const id of ['resumeLive', 'fullPage']) {
+  chrome.storage.sync.get({ [id]: true }, r => { $(id).checked = r[id]; });
+  $(id).onchange = e => chrome.storage.sync.set({ [id]: e.target.checked });
+}
 
 render();

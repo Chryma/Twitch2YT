@@ -116,7 +116,9 @@ let ytVol;
 chrome.storage.local.get('vol').then(r => { ytVol = r.vol; });
 // Popup's "Resume from live" setting, passed to embed.js in the URL (it runs in the page world, no chrome.storage).
 let resumeLive = true;
-chrome.storage.sync.get({ resumeLive }).then(r => { resumeLive = r.resumeLive; });
+// And its "Full YouTube page" setting: go to the real watch page (up to 1440p, see watch.js) instead of embedding.
+let fullPage = true;
+chrome.storage.sync.get({ resumeLive, fullPage }).then(r => { ({ resumeLive, fullPage } = r); });
 addEventListener('message', e => {
   if (!/^https:\/\/(www\.youtube|player\.kick)\.com$/.test(e.origin) || e.source !== frame?.contentWindow || !Number.isInteger(e.data?.t2yVol)) return;
   if (e.data.t2yVol !== ytVol && chrome.runtime?.id) chrome.storage.local.set({ vol: ytVol = e.data.t2yVol });
@@ -125,6 +127,12 @@ addEventListener('message', e => {
 function show(player, src) {
   offer.remove();
   document.querySelector('video')?.pause();
+  const vid = fullPage && src.match(/youtube\.com\/embed\/([\w-]{11})/)?.[1];
+  if (vid) {
+    document.documentElement.appendChild(hold); // keeps Twitch silent until the page is gone
+    // replace, not assign: Back to this channel would only bounce you to YouTube again.
+    return location.replace(`https://www.youtube.com/watch?v=${vid}#t2y=${channel()}&live=${+resumeLive}`);
+  }
   frame = document.createElement('iframe');
   frame.src = `${src}&t2y${ytVol != null ? '&vol=' + ytVol : ''}&live=${+resumeLive}`;
   frame.allow = 'autoplay; fullscreen; picture-in-picture';
@@ -274,7 +282,11 @@ document.addEventListener('click', e => {
 let last = location.pathname;
 sortByViewers(true);
 mountButton();
-checkAuto();
+// "Switch to Twitch" on the full YouTube page (watch.js) comes back here with #t2y-off.
+if (location.hash === '#t2y-off' && channel()) {
+  history.replaceState(history.state, '', location.pathname + location.search);
+  chrome.storage.sync.remove('auto:' + channel()).then(checkAuto);
+} else checkAuto();
 // Also run from the play listener: Twitch starts the new channel before the 1s tick would notice the nav.
 function onNav() {
   if (location.pathname === last) return;
