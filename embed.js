@@ -80,7 +80,7 @@ if (window.t2yOptions) {
     const vol = Math.max(0, Math.min(100, p.getVolume() + (e.deltaY < 0 ? 2 : -2)));
     p.unMute();
     p.setVolume(vol);
-    if (!osd.isConnected) document.body.appendChild(osd);
+    if (!osd.isConnected) p.appendChild(osd); // in the player: watch.js hides everything outside it
     osd.textContent = `Volume ${vol}%`;
     osd.style.opacity = 1;
     clearTimeout(osdTimer);
