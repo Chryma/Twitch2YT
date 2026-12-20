@@ -17,31 +17,26 @@ if (window.t2yOptions) {
   };
 
   // YouTube's full player can open a live at 00:00 (or where you last left it) instead of at the live edge.
-  // For the first 30s after the stream loads, send it to live whenever it's well behind. The old version gave up for
-  // good on the first "not live"/"at head" reading, which the player can report before it has loaded the stream.
-  // Stops early once you seek yourself (seek bar or seek keys): then the spot is your choice.
+  // Once it's playing, press the player's own Live badge (what you'd press by hand). The first check waits for the
+  // stream to load: the player can report "not live"/"at head" before then. Stops once you seek yourself.
   // isLive: a video link pasted into the right-click prompt may not be a live.
-  let until = 0, settle = 0, done = false;
-  // Trace of what the <video> does at startup, for the console (filter "[t2y]").
-  for (const t of ['loadstart', 'emptied', 'seeking', 'playing']) addEventListener(t, e => {
-    const v = e.target;
-    if (!done && v instanceof HTMLVideoElement) console.log('[t2y]', t, Math.round(v.currentTime), 'edge', v.seekable.length ? Math.round(v.seekable.end(v.seekable.length - 1)) : '-');
-  }, true);
+  // After the jump the player reloads onto a new <video> timeline whose seekable end is NOT the live edge (seen:
+  // at the edge, currentTime 1474 of 3600), so measuring "behind" that way after a jump kept pressing Live every
+  // 8s and the player reloaded each time. After a jump, only the player's own isAtLiveHead() decides, once.
+  let until = 0, settle = 0, jumps = 0, done = false;
   addEventListener('keydown', e => { if (/^(Arrow(Left|Right)|Home|End|[jl0-9,.])$/.test(e.key)) done = true; }, true);
   addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) done = true; }, true);
   setInterval(() => {
     const p = document.getElementById('movie_player'), v = p?.querySelector('video');
     if (done || !v?.seekable.length || v.paused || !p.getVideoData || p.classList.contains('ad-showing')) return;
     until ||= Date.now() + 30000;
-    if (Date.now() > until) { done = true; return; }
+    if (Date.now() > until || jumps >= 2) { done = true; return; }
     if (Date.now() < settle) return;
-    const behind = v.seekable.end(v.seekable.length - 1) - v.currentTime;
-    if (behind <= 60 || !p.getVideoData().isLive) return;
-    // One jump, then give the player time to reload at the edge. goLive's seek plus its follow-up badge click, every
-    // 2s, made the player reload two or three times (still at the start in between) before it caught up.
-    // The Live badge is what you'd press by hand, and it works first time here.
+    if (!p.getVideoData().isLive) return;
+    const behind = jumps ? p.isAtLiveHead?.() === false : v.seekable.end(v.seekable.length - 1) - v.currentTime > 60;
+    if (!behind) { if (jumps) done = true; return; }
+    console.log('[t2y] not at live, jump', ++jumps);
     const badge = document.querySelector('.ytp-live-badge');
-    console.log('[t2y] start is', Math.round(behind), 's behind live, jumping');
     badge ? badge.click() : p.seekToLiveHead?.();
     settle = Date.now() + 8000;
     until += 8000;
