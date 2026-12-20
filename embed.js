@@ -16,18 +16,21 @@ if (window.t2yOptions) {
     }, 1500);
   };
 
-  // YouTube's full player can open a live at 00:00 instead of at the live edge. Once it's playing, send it to live,
-  // trying a few times in case it isn't ready yet. Not after you've used the seek bar or a key: then the spot is your choice.
+  // YouTube's full player can open a live at 00:00 (or where you last left it) instead of at the live edge.
+  // For the first 30s after the stream loads, send it to live whenever it's well behind. The old version gave up for
+  // good on the first "not live"/"at head" reading, which the player can report before it has loaded the stream.
+  // Stops early once you seek yourself (seek bar or seek keys): then the spot is your choice.
   // isLive: a video link pasted into the right-click prompt may not be a live.
-  let tries = 5;
-  addEventListener('keydown', () => { tries = 0; }, true);
-  addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) tries = 0; }, true);
+  let until = 0, done = false;
+  addEventListener('keydown', e => { if (/^(Arrow(Left|Right)|Home|End|[jl0-9,.])$/.test(e.key)) done = true; }, true);
+  addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) done = true; }, true);
   setInterval(() => {
-    const p = document.getElementById('movie_player');
-    if (!tries || p?.getPlayerState?.() !== 1 || p.classList.contains('ad-showing')) return;
-    if (!p.getVideoData().isLive || p.isAtLiveHead()) { tries = 0; return; }
-    tries--;
-    goLive(p);
+    const p = document.getElementById('movie_player'), v = p?.querySelector('video');
+    if (done || !v?.seekable.length || v.paused || !p.getVideoData || p.classList.contains('ad-showing')) return;
+    until ||= Date.now() + 30000;
+    if (Date.now() > until) { done = true; return; }
+    const behind = v.seekable.end(v.seekable.length - 1) - v.currentTime;
+    if (behind > 60 && p.getVideoData().isLive) goLive(p);
   }, 2000);
 
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
