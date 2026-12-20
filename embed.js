@@ -21,7 +21,7 @@ if (window.t2yOptions) {
   // good on the first "not live"/"at head" reading, which the player can report before it has loaded the stream.
   // Stops early once you seek yourself (seek bar or seek keys): then the spot is your choice.
   // isLive: a video link pasted into the right-click prompt may not be a live.
-  let until = 0, done = false;
+  let until = 0, settle = 0, done = false;
   addEventListener('keydown', e => { if (/^(Arrow(Left|Right)|Home|End|[jl0-9,.])$/.test(e.key)) done = true; }, true);
   addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) done = true; }, true);
   setInterval(() => {
@@ -29,8 +29,17 @@ if (window.t2yOptions) {
     if (done || !v?.seekable.length || v.paused || !p.getVideoData || p.classList.contains('ad-showing')) return;
     until ||= Date.now() + 30000;
     if (Date.now() > until) { done = true; return; }
+    if (Date.now() < settle) return;
     const behind = v.seekable.end(v.seekable.length - 1) - v.currentTime;
-    if (behind > 60 && p.getVideoData().isLive) goLive(p);
+    if (behind <= 60 || !p.getVideoData().isLive) return;
+    // One jump, then give the player time to reload at the edge. goLive's seek plus its follow-up badge click, every
+    // 2s, made the player reload two or three times (still at the start in between) before it caught up.
+    // The Live badge is what you'd press by hand, and it works first time here.
+    const badge = document.querySelector('.ytp-live-badge');
+    console.log('[t2y] start is', Math.round(behind), 's behind live, jumping');
+    badge ? badge.click() : p.seekToLiveHead?.();
+    settle = Date.now() + 8000;
+    until += 8000;
   }, 2000);
 
   // Embed "auto" quality settles on 720p even when 1080p is available and the player is big enough.
