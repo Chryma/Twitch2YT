@@ -5,6 +5,11 @@
 if (window.t2yOptions) {
   const q = window.t2yOptions, HIDE_MS = 1000;
   const goLive = p => {
+    // Already live: a jump would only reload the player. YouTube pauses and replays the <video> itself (after the
+    // startup jump, on quality switches), which "Resume from live" read as your pause and answered with a jump,
+    // reloading a live stream over and over.
+    console.log('[t2y] resume jump, at live head:', p.isAtLiveHead?.());
+    if (p.isAtLiveHead?.()) return;
     // seekToLiveHead is what YouTube's own Live button does. getDuration() goes stale while paused (it stays
     // near where you paused), so seekTo(getDuration()) landed ~where you already were.
     p.seekToLiveHead ? p.seekToLiveHead() : p.seekTo(p.getDuration(), true);
