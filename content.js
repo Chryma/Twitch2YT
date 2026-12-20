@@ -38,6 +38,9 @@ document.documentElement.appendChild(document.createElement('style')).textConten
   font:600 13px Inter,Roobert,sans-serif;cursor:pointer;white-space:nowrap;transition:background .1s}
 .t2y-btn:hover{background:var(--color-background-button-secondary-hover,#53535f7a)}
 .t2y-btn svg{width:20px;height:20px;flex:none}
+.t2y-cover{position:absolute;inset:0;z-index:1000;background:#000}
+.t2y-cover::after{content:"";position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:t2y-spin .8s linear infinite}
+@keyframes t2y-spin{to{transform:rotate(360deg)}}
 .t2y-offer{position:fixed;top:58px;right:16px;z-index:5000;display:flex;align-items:center;gap:4px;padding:8px 8px 8px 12px;border-radius:6px;
   background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 16px #0009;font:13px Inter,Roobert,sans-serif}.t2y-offer .t2y-btn{margin-left:4px}`;
 
@@ -68,9 +71,14 @@ function mountButton() {
 const offer = document.createElement('div');
 offer.className = 't2y-offer';
 
+// Black backing under the frame: the frame stays hidden until its page has painted (see show()).
+const cover = document.createElement('div');
+cover.className = 't2y-cover'; // same spinner, same place as the one in the frame, so the hand-over doesn't show
+
 function restore() {
   offer.remove();
   frame?.remove();
+  cover.remove();
   frame = null;
   label();
   document.querySelector('video')?.play();
@@ -120,6 +128,7 @@ let resumeLive = true;
 let fullPlayer = true;
 chrome.storage.sync.get({ resumeLive, fullPlayer }).then(r => { ({ resumeLive, fullPlayer } = r); });
 addEventListener('message', e => {
+  if (e.data === 't2y:painted' && e.source === frame?.contentWindow) return void (frame.style.visibility = '');
   if (!/^https:\/\/(www\.youtube|player\.kick)\.com$/.test(e.origin) || e.source !== frame?.contentWindow || !Number.isInteger(e.data?.t2yVol)) return;
   if (e.data.t2yVol !== ytVol && chrome.runtime?.id) chrome.storage.local.set({ vol: ytVol = e.data.t2yVol });
 });
@@ -134,8 +143,11 @@ function show(player, src) {
   frame.src = src + opts;
   frame.allow = 'autoplay; fullscreen; picture-in-picture';
   frame.allowFullscreen = true;
-  frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#000';
-  player.appendChild(frame);
+  // Hidden over the black cover until the player page has painted its own black + spinner (volume.js posts
+  // 't2y:painted'): a frame that hasn't painted yet shows as a grey box. load is the fallback.
+  frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#000;visibility:hidden';
+  frame.addEventListener('load', e => { e.target.style.visibility = ''; });
+  player.append(cover, frame);
   label();
 }
 
@@ -289,5 +301,5 @@ setInterval(() => {
   mountButton();
   onNav();
   // Twitch sometimes rebuilds its player just after the page loads, taking our frame with it.
-  if (frame && !frame.isConnected) findPlayer()?.appendChild(frame);
+  if (frame && !frame.isConnected) findPlayer()?.append(cover, frame);
 }, 1000);

@@ -7,6 +7,27 @@
 if ((location.search + window.name).includes('&t2y')) {
   const q = new URLSearchParams(location.search.includes('&t2y') ? location.search : window.name);
   window.t2yOptions = q; // for embed.js
+  // YouTube: hide the whole player behind a spinner from the very start, until embed.js has it at live. embed.js
+  // runs later (document_idle), by which time the player had already shown the stream's start for a moment.
+  if (location.hostname === 'www.youtube.com') {
+    // Inside Twitch, YouTube's theme cookie can't be saved (third-party), so the server renders the light theme;
+    // then the page sees a dark device theme and reloads itself to switch (onDarkModeToggledAction), loading the
+    // stream twice. Report a light device theme so it never reloads. The page is hidden anyway; the player's
+    // controls look the same in either theme.
+    const mm = matchMedia;
+    window.matchMedia = function (query) {
+      return mm.call(this, String(query).replace(/prefers-color-scheme:\s*dark/, 'prefers-color-scheme: light-never'));
+    };
+    document.documentElement.classList.add('t2y-wait');
+    document.documentElement.appendChild(document.createElement('style')).textContent =
+      '#movie_player{transition:opacity .4s}html.t2y-wait #movie_player{opacity:0!important;transition:none}' +
+      'html.t2y-wait{background:#000!important}' +
+      'html.t2y-wait::after{content:"";position:fixed;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;' +
+      'border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:t2y-spin .8s linear infinite;' +
+      'z-index:2147483647}@keyframes t2y-spin{to{transform:rotate(360deg)}}';
+  }
+  // Tell content.js once this page has painted (black, with our spinner on YouTube), so it can show the frame.
+  requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage('t2y:painted', 'https://www.twitch.tv')));
   const saved = +(q.get('vol') ?? 10);
   let touched = false;
   for (const t of ['wheel', 'mousedown', 'keydown']) addEventListener(t, () => { touched = true; }, true);

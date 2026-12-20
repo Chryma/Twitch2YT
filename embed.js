@@ -29,7 +29,8 @@ if (window.t2yOptions) {
   // After the jump the player reloads onto a new <video> timeline whose seekable end is NOT the live edge (seen:
   // at the edge, currentTime 1474 of 3600), so after a jump only the player's own isAtLiveHead() decides, once.
   let until = 0, settle = 0, jumps = 0, done = false, mutedByUs = false, waiting = true;
-  document.documentElement.classList.add('t2y-wait');
+  // (t2y-wait, the hidden player + spinner, is already on: volume.js sets it at document_start, before the player
+  // can show anything.)
   const reveal = () => {
     if (!waiting) return;
     waiting = false;
@@ -73,13 +74,7 @@ if (window.t2yOptions) {
 
   document.documentElement.appendChild(document.createElement('style')).textContent =
     'html.t2y-idle :is(ytm-custom-control,.ytp-chrome-bottom,.ytp-chrome-top,.ytp-gradient-bottom,.ytp-gradient-top)' +
-    '{opacity:0!important;transition:opacity .2s}html.t2y-idle *{cursor:none!important}' +
-    // While it settles at live (see above), the whole player is hidden behind a spinner, so the start and the
-    // reload never show; then it fades in.
-    '#movie_player{transition:opacity .4s}html.t2y-wait #movie_player{opacity:0!important;transition:none}' +
-    'html.t2y-wait::after{content:"";position:fixed;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;' +
-    'border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:t2y-spin .8s linear infinite;' +
-    'z-index:2147483647}@keyframes t2y-spin{to{transform:rotate(360deg)}}';
+    '{opacity:0!important;transition:opacity .2s}html.t2y-idle *{cursor:none!important}';
   const root = document.documentElement;
   let timer;
   const wake = () => {
