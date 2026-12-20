@@ -41,7 +41,8 @@ if (window.t2yOptions) {
   addEventListener('keydown', e => { if (/^(Arrow(Left|Right)|Home|End|[jl0-9,.])$/.test(e.key)) { done = true; reveal(); } }, true);
   addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) { done = true; reveal(); } }, true);
   // The jump reloads the player; it's at live once that reload is playing.
-  addEventListener('playing', () => { if (jumps && Date.now() > settle - 7000) reveal(); }, true);
+  // Half a second on, so the first frames are drawn before it fades in.
+  addEventListener('playing', () => { if (jumps && Date.now() > settle - 7000) setTimeout(reveal, 500); }, true);
   const check = setInterval(() => {
     const p = document.getElementById('movie_player'), v = p?.querySelector('video');
     if (done) { reveal(); return clearInterval(check); }
@@ -73,7 +74,12 @@ if (window.t2yOptions) {
   document.documentElement.appendChild(document.createElement('style')).textContent =
     'html.t2y-idle :is(ytm-custom-control,.ytp-chrome-bottom,.ytp-chrome-top,.ytp-gradient-bottom,.ytp-gradient-top)' +
     '{opacity:0!important;transition:opacity .2s}html.t2y-idle *{cursor:none!important}' +
-    'html.t2y-wait #movie_player video{opacity:0!important}';
+    // While it settles at live (see above), the whole player is hidden behind a spinner, so the start and the
+    // reload never show; then it fades in.
+    '#movie_player{transition:opacity .4s}html.t2y-wait #movie_player{opacity:0!important;transition:none}' +
+    'html.t2y-wait::after{content:"";position:fixed;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;' +
+    'border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:t2y-spin .8s linear infinite;' +
+    'z-index:2147483647}@keyframes t2y-spin{to{transform:rotate(360deg)}}';
   const root = document.documentElement;
   let timer;
   const wake = () => {
