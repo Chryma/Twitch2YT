@@ -60,6 +60,8 @@ const label = () => {
 label();
 
 function mountButton() {
+  // Only on a page with a stream player: /directory, /settings etc. look like channel names to channel().
+  if (!channel() || !findPlayer()) return btn.remove();
   // Climb from the ⋮ button to its wrapper that sits directly in the nav's flex row.
   let anchor = document.querySelector('button[data-a-target="ellipsis-button"]');
   while (anchor?.parentElement && !(anchor.parentElement.children.length > 1 && getComputedStyle(anchor.parentElement).display.includes('flex')))
