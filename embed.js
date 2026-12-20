@@ -28,14 +28,17 @@ if (window.t2yOptions) {
   // isLive: a video link pasted into the right-click prompt may not be a live.
   // After the jump the player reloads onto a new <video> timeline whose seekable end is NOT the live edge (seen:
   // at the edge, currentTime 1474 of 3600), so after a jump only the player's own isAtLiveHead() decides, once.
-  let until = 0, settle = 0, jumps = 0, done = false, mutedByUs = false, waiting = true;
+  let until = 0, settle = 0, jumps = 0, done = false, waiting = true;
   // (t2y-wait, the hidden player + spinner, is already on: volume.js sets it at document_start, before the player
   // can show anything.)
   const reveal = () => {
     if (!waiting) return;
     waiting = false;
     document.documentElement.classList.remove('t2y-wait');
-    if (mutedByUs) document.getElementById('movie_player')?.unMute?.();
+    // Sound back on: volume.js kept the <video> at 0 while t2y-wait was on. Through its clamp, so still never louder
+    // than your saved volume.
+    const p = document.getElementById('movie_player'), v = p?.querySelector('video');
+    if (v && p.getVolume) v.volume = p.getVolume() / 100;
     console.log('[t2y] showing the stream');
   };
   setTimeout(reveal, 12000); // whatever happens, never leave it hidden
@@ -47,7 +50,6 @@ if (window.t2yOptions) {
   const check = setInterval(() => {
     const p = document.getElementById('movie_player'), v = p?.querySelector('video');
     if (done) { reveal(); return clearInterval(check); }
-    if (waiting && !mutedByUs && p?.isMuted && !p.isMuted()) { p.mute(); mutedByUs = true; }
     if (!v?.seekable.length || v.paused || !p.getVideoData || p.classList.contains('ad-showing')) return;
     until ||= Date.now() + 30000;
     if (Date.now() > until || jumps >= 2) { done = true; return; }

@@ -35,7 +35,11 @@ if ((location.search + window.name).includes('&t2y')) {
   // Clamp at the element itself: an event handler runs a few ms after the volume changed, long enough to hear.
   const vol = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
   Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
-    ...vol, set(v) { vol.set.call(this, touched ? v : Math.min(v, saved / 100)); },
+    // Silent while the YouTube player is still hidden and settling at live (t2y-wait, see below and embed.js): muting
+    // through the player API came too late (embed.js runs at document_idle) and let bits of the start's sound through.
+    ...vol, set(v) {
+      vol.set.call(this, document.documentElement.classList.contains('t2y-wait') ? 0 : touched ? v : Math.min(v, saved / 100));
+    },
   });
 
   for (const t of ['loadstart', 'play', 'volumechange']) addEventListener(t, e => {
