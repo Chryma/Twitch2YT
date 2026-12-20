@@ -22,6 +22,11 @@ if (window.t2yOptions) {
   // Stops early once you seek yourself (seek bar or seek keys): then the spot is your choice.
   // isLive: a video link pasted into the right-click prompt may not be a live.
   let until = 0, settle = 0, done = false;
+  // Trace of what the <video> does at startup, for the console (filter "[t2y]").
+  for (const t of ['loadstart', 'emptied', 'seeking', 'playing']) addEventListener(t, e => {
+    const v = e.target;
+    if (!done && v instanceof HTMLVideoElement) console.log('[t2y]', t, Math.round(v.currentTime), 'edge', v.seekable.length ? Math.round(v.seekable.end(v.seekable.length - 1)) : '-');
+  }, true);
   addEventListener('keydown', e => { if (/^(Arrow(Left|Right)|Home|End|[jl0-9,.])$/.test(e.key)) done = true; }, true);
   addEventListener('mousedown', e => { if (e.target.closest('.ytp-progress-bar-container')) done = true; }, true);
   setInterval(() => {
@@ -82,6 +87,9 @@ if (window.t2yOptions) {
       const fromSeek = e.target.seeking || Date.now() - seekTime < 1000;
       console.log('[t2y] paused at', e.target.currentTime, fromSeek ? '(from a seek, ignored)' : '');
       if (fromSeek) return; // ignore, don't clear: YouTube's own re-seek on a long-pause resume lands here too
+      // While the startup jump above is still working, the player reloading at the live edge pauses and replays the
+      // <video> near the start, which looked like "paused and resumed in place" and fired a second and third jump.
+      if (!done) return;
       pausedAt = e.target.currentTime;
       pausedTime = Date.now();
     }, true);

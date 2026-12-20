@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Twitch to YouTube",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "Swaps a Twitch stream for the streamer's YouTube live.",
   "minimum_chrome_version": "145",
   "permissions": [
