@@ -1,7 +1,8 @@
 // Resolves a YouTube or Kick channel URL to an embed URL for its current live stream (null if offline).
 chrome.runtime.onMessage.addListener((url, _, reply) => {
   const kick = url.match(/kick\.com\/([\w-]+)/i)?.[1];
-  const base = url.replace(/\/+$/, '').replace(/\/(live|streams|featured|videos)$/, '');
+  // www: that's the host we have permission for.
+  const base = url.replace(/^https?:\/\/(www\.)?/i, 'https://www.').replace(/\/+$/, '').replace(/\/(live|streams|featured|videos)$/, '');
   (kick
     ? fetch('https://kick.com/api/v2/channels/' + kick)
       .then(r => r.json())

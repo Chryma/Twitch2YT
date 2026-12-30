@@ -15,12 +15,12 @@ To update, replace the folder with the new version and click the reload icon on 
 
 ## Use
 
-- On any Twitch channel, click the **Switch to…** button in the top nav (next to the ⋮ menu), or open the extension popup and click **Swap this stream**.
-- The first time you swap a channel it asks whether the streamer is on **YouTube** or **Kick**, then for the URL. It pre-fills one if the Twitch page links to one, or the same name on that site. A YouTube `@handle` or a Kick name works too. After that the button switches straight away.
-- A channel can have both a YouTube and a Kick channel saved (right-click the button, or use the popup, to add the second one). The button then plays whichever is live, trying the one you used last first.
-- The first time you open a channel you haven't set up, it checks once whether YouTube's `@<same name>` or `kick.com/<same name>` is live, and if so offers to switch in a small box at the top right. Each channel is only checked once, live or not, so after that use the button or the popup.
-- Click **Switch to Twitch** to switch back.
-- Right-click the button to pick YouTube or Kick again and enter a different URL. You can also paste a YouTube video link to play that one stream instead (for channels running several lives at once, it picks the one with the most viewers). A video link is for this time only; a channel is saved.
+- On any Twitch channel, click the **cog** in the top nav (next to the ⋮ menu) and fill in the streamer's YouTube URL, Kick URL, or both. A YouTube `@handle` or a plain Kick name works too. If the Twitch page links to one, it's filled in for you.
+- You get a button for each one you filled in: **YouTube**, **Kick**, or both. Click one to switch to it. Clear a box to remove its button.
+- The extension popup's **Swap this stream** plays whichever is live, trying the one you used last first.
+- The first time you open a channel you haven't set up, it checks once whether YouTube's `@<same name>` or `kick.com/<same name>` is live, and if so offers to switch in a small box at the top right. Each channel is only checked once, live or not, so after that use the cog or the popup.
+- While you're switched, a **Twitch** button takes you back, and the other site's button goes straight there.
+- Put a YouTube video link in the cog's YouTube box to play just that stream, this time only (for channels running several lives at once; normally it picks the one with the most viewers). Your saved YouTube channel stays.
 - Twitch stays paused and silent underneath the YouTube player, including when you move between channels. Switching back to Twitch, or moving to a channel without YouTube, brings its sound back.
 - If you leave a channel on YouTube, it opens straight into YouTube the next time you visit it. Switching back to Twitch turns that off.
 - The popup lists your saved channels. Click a channel to edit it, or click ✕ to remove it. Saved channels sync through your browser account.

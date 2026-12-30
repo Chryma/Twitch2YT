@@ -30,9 +30,19 @@ const KICK_ICON = icon([
   ['M3 0h18a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z', '#53fc18'],
   ['M6 4h4v5h2V7h2V4h4v5h-2v2h-2v2h2v2h2v5h-4v-3h-2v-2h-2v5H6z', '#000'],
 ]);
+const COG_ICON = icon([
+  ['M19.14 12.94a7 7 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.48-.41h-3.84a.5.5 0 0 0-.47.41l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58a7 7 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z', 'currentColor'],
+]);
+
+// Storage keys are '<site>:<twitch channel>'.
+const SITES = {
+  yt: { name: 'YouTube', icon: YT_ICON, re: YT_RE, base: 'https://www.youtube.com/@' },
+  kick: { name: 'Kick', icon: KICK_ICON, re: KICK_RE, base: 'https://kick.com/' },
+};
 
 // Matches Twitch's own secondary buttons (their CSS vars, with fallbacks if they rename them).
 document.documentElement.appendChild(document.createElement('style')).textContent = `
+.t2y-bar{align-self:center;display:flex}
 .t2y-btn{align-self:center;display:flex;align-items:center;gap:6px;height:30px;margin-left:8px;padding:0 10px;border:0;border-radius:4px;
   background:var(--color-background-button-secondary-default,#53535f61);color:var(--color-text-button-secondary,#efeff1);
   font:600 13px Inter,Roobert,sans-serif;cursor:pointer;white-space:nowrap;transition:background .1s}
@@ -45,33 +55,56 @@ document.documentElement.appendChild(document.createElement('style')).textConten
   background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 16px #0009;font:13px Inter,Roobert,sans-serif}.t2y-offer .t2y-btn{margin-left:4px}
 .t2y-ask{margin:auto;padding:18px;border:0;border-radius:8px;background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 24px #000c;font:600 15px Inter,Roobert,sans-serif}
 .t2y-ask::backdrop{background:#0009}
-.t2y-ask form{display:flex;gap:8px;margin-top:14px}.t2y-ask .t2y-btn{margin:0;height:36px;padding:0 14px}`;
+.t2y-ask form{display:grid;grid-template-columns:20px 340px;align-items:center;gap:10px;margin-top:14px}.t2y-ask svg{width:20px;height:20px}
+.t2y-ask input{height:36px;padding:0 10px;border:1px solid #8886;border-radius:4px;background:var(--color-background-input,#0e0e10);color:inherit;font:400 14px Inter,Roobert,sans-serif}
+.t2y-ask div{grid-column:2;display:flex;gap:8px}.t2y-ask .t2y-btn{margin:0;height:36px;padding:0 14px}`;
 
-const btn = document.createElement('button');
-btn.className = 't2y-btn';
-btn.onclick = () => toggle();
-btn.oncontextmenu = e => { e.preventDefault(); change(); };
-const btnText = document.createElement('span');
-let prefKick = false; // this channel's first saved choice is Kick, so the button says Kick
-let unsaved = true; // nothing saved for this channel yet: the button will ask which site
-const label = () => {
-  const kick = !frame && prefKick;
-  btn.replaceChildren(...frame ? [TW_ICON] : unsaved ? [YT_ICON, KICK_ICON] : [kick ? KICK_ICON : YT_ICON], btnText);
-  btnText.textContent = frame ? 'Switch to Twitch' : unsaved ? 'Switch to…' : kick ? 'Switch to Kick' : 'Switch to YouTube';
-  btn.title = (frame ? 'Back to the Twitch stream' : 'Swap to the streamer\'s YouTube or Kick live') +
-    '\nRight-click: pick YouTube or Kick and enter a different URL';
+// One button per saved site (minus the one playing), Twitch while swapped, and the cog that sets the URLs.
+const bar = document.createElement('div');
+bar.className = 't2y-bar';
+bar.oncontextmenu = e => { e.preventDefault(); settings(); };
+let urls = null; // this channel's saved { yt, kick }, null until read
+let playing = null; // the site in the frame: 'yt', 'kick', or null for Twitch or a one-off video
+const button = (icon, text, title, onclick) => {
+  const b = document.createElement('button');
+  b.className = 't2y-btn';
+  b.append(icon.cloneNode(true), text);
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  b.onclick = onclick;
+  return b;
 };
-label();
+function label() {
+  if (!urls) return bar.remove();
+  const to = Object.keys(SITES).filter(k => urls[k] && k !== playing)
+    .map(k => [SITES[k].icon, SITES[k].name, `Swap to ${urls[k]}`, () => swap(k)]);
+  if (frame) to.unshift([TW_ICON, 'Twitch', 'Back to the Twitch stream', toTwitch]);
+  // Short names once there are two, so they fit beside Twitch's search box.
+  bar.replaceChildren(...to.map(([icon, name, ...rest]) => button(icon, to.length > 1 ? name : 'Switch to ' + name, ...rest)),
+    button(COG_ICON, to.length ? '' : 'Add YouTube / Kick', 'Set this streamer\'s YouTube and Kick URLs', settings));
+}
 
 function mountButton() {
   // Only on a page with a stream player: /directory, /settings etc. look like channel names to channel().
-  if (!channel() || !findPlayer()) return btn.remove();
+  if (!urls || !channel() || !findPlayer()) return bar.remove();
   // Climb from the ⋮ button to its wrapper that sits directly in the nav's flex row.
   let anchor = document.querySelector('button[data-a-target="ellipsis-button"]');
   while (anchor?.parentElement && !(anchor.parentElement.children.length > 1 && getComputedStyle(anchor.parentElement).display.includes('flex')))
     anchor = anchor.parentElement;
-  if (anchor && btn.previousElementSibling !== anchor) anchor.after(btn);
+  if (anchor && bar.previousElementSibling !== anchor) anchor.after(bar);
 }
+
+// Redraw the buttons from storage: on a new channel, and whenever a URL changes (the cog, the popup, the offer).
+async function refresh() {
+  const ch = channel();
+  if (!ch || !chrome.runtime?.id) return;
+  const s = await saved(ch);
+  if (channel() !== ch) return;
+  urls = { yt: s.yt, kick: s.kick };
+  label();
+  mountButton();
+}
+chrome.storage.sync.onChanged.addListener(refresh);
 
 // "<name> is live on YouTube" toast, shown by suggest().
 const offer = document.createElement('div');
@@ -85,7 +118,7 @@ function restore() {
   offer.remove();
   frame?.remove();
   cover.remove();
-  frame = null;
+  frame = playing = null;
   label();
   document.querySelector('video')?.play();
 }
@@ -93,57 +126,82 @@ function restore() {
 // Saved YouTube/Kick URLs for ch, the one it was last left on first. auto is that URL (true, from before Kick, means YouTube).
 async function saved(ch) {
   const s = await chrome.storage.sync.get(['yt:' + ch, 'kick:' + ch, 'auto:' + ch]);
-  const auto = s['auto:' + ch];
-  return { auto, urls: [s['yt:' + ch], s['kick:' + ch]].filter(Boolean).sort((a, b) => (b === auto) - (a === auto)) };
+  const auto = s['auto:' + ch], yt = s['yt:' + ch], kick = s['kick:' + ch];
+  return { auto, yt, kick, urls: [yt, kick].filter(Boolean).sort((a, b) => (b === auto) - (a === auto)) };
 }
 
-// "YouTube or Kick?" box. Resolves to 'YouTube', 'Kick' or '' (closed with Esc or Cancel).
-function askSite(ch) {
+// What was typed in a site's box, as a channel URL: a full URL, one without https://, or just the name. null if it's neither.
+function toUrl(site, text) {
+  const { re, base } = SITES[site];
+  const url = /^(@?[\w-]+|@[\w.-]+)$/.test(text) ? base + text.replace('@', '') : /^https?:/i.test(text) ? text : 'https://' + text;
+  return url.match(re)?.[0] || null;
+}
+
+// The cog: a box with this streamer's YouTube and Kick URLs. An empty one has no button. A YouTube video link plays just
+// that video, this time only (e.g. the channel runs several lives and the wrong one played); the saved URL stays.
+async function settings() {
+  if (!alive()) return;
+  const ch = channel();
+  if (!ch) return;
+  const s = await saved(ch);
   const box = document.createElement('dialog');
   box.className = 't2y-ask';
   const form = document.createElement('form');
-  form.method = 'dialog'; // a click on a button closes the box with that button's value
-  for (const [value, icon] of [['YouTube', YT_ICON], ['Kick', KICK_ICON], ['']]) {
-    const b = form.appendChild(document.createElement('button'));
-    b.className = 't2y-btn';
-    b.value = value;
-    b.append(...icon ? [icon.cloneNode(true)] : [], value || 'Cancel');
+  const inputs = {};
+  for (const [site, { name, icon, re, base }] of Object.entries(SITES)) {
+    const input = inputs[site] = document.createElement('input');
+    // Nothing saved yet: start from a link on the page, if the streamer has one.
+    input.value = s[site] || (!s.urls.length && [...document.querySelectorAll('a[href]')].map(a => a.href.match(re)?.[0]).find(Boolean)) || '';
+    input.placeholder = base + ch;
+    input.setAttribute('aria-label', name + ' URL');
+    input.oninput = () => input.setCustomValidity('');
+    form.append(icon.cloneNode(true), input);
   }
-  box.append(`Where is ${ch} streaming?`, form);
-  box.onkeydown = e => { if (e.key === 'Escape') box.close(''); }; // Twitch cancels the browser's own Esc
-  document.querySelector('dialog.t2y-ask')?.close('');
+  const row = document.createElement('div');
+  for (const text of ['Save', 'Cancel']) {
+    const b = row.appendChild(document.createElement('button'));
+    b.className = 't2y-btn';
+    b.textContent = text;
+    if (text === 'Cancel') b.type = 'button', b.onclick = () => box.close();
+  }
+  form.append(row);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const set = {}, remove = [];
+    let video;
+    for (const [site, input] of Object.entries(inputs)) {
+      const text = input.value.trim();
+      if (site === 'yt' && (video = text.match(VIDEO_RE)?.[1])) continue;
+      const url = text && toUrl(site, text);
+      if (url === null) return input.setCustomValidity(`Not a ${SITES[site].name} channel URL`), input.reportValidity();
+      url ? set[`${site}:${ch}`] = url : remove.push(`${site}:${ch}`);
+      // The channel was left on this URL: follow the change, or it would open on one that's gone.
+      if (s.auto && s.auto === s[site] && url !== s[site]) url ? set['auto:' + ch] = url : remove.push('auto:' + ch);
+    }
+    box.close();
+    offer.remove();
+    await chrome.storage.sync.remove(remove);
+    await chrome.storage.sync.set(set);
+    if (video && channel() === ch && findPlayer()) show(findPlayer(), `https://www.youtube.com/embed/${video}?autoplay=1`);
+  };
+  box.append(`${ch}'s other streams`, form);
+  // Keep typing away from Twitch's shortcuts; it also cancels the browser's own Esc.
+  box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') box.close(); };
+  box.onclose = () => box.remove();
+  document.querySelector('dialog.t2y-ask')?.close();
   document.body.appendChild(box).showModal();
-  return new Promise(done => { box.onclose = () => { box.remove(); done(box.returnValue); }; });
 }
 
-// Ask which site ch is on, then for the URL, pre-filled with the one saved for that site, else a link on the page, else
-// the same name. Saves a channel; a YouTube video link is returned as is, unsaved. null if cancelled.
-async function addUrl(ch, urls) {
-  const site = await askSite(ch);
-  if (!site || channel() !== ch) return null;
-  const kick = site === 'Kick', re = kick ? KICK_RE : YT_RE;
-  const found = [...urls, ...[...document.querySelectorAll('a[href*="youtube.com/"],a[href*="kick.com/"]')].map(a => a.href)]
-    .map(u => u.match(re)?.[0]).find(Boolean);
-  const base = kick ? 'https://kick.com/' : 'https://www.youtube.com/@';
-  const input = prompt(kick ? `Kick URL or name for ${ch}:`
-    : `YouTube URL or @handle for ${ch} (a link to one video plays just that, this time only):`, found || base + ch)?.trim();
-  if (!input) return null;
-  if (VIDEO_RE.test(input)) return input;
-  const url = /^@?[\w-]+$/.test(input) || /^@[\w.-]+$/.test(input) ? base + input.replace('@', '')
-    : /^https?:/i.test(input) ? input : 'https://' + input;
-  // Go by the URL itself, in case it's for the other site than the one picked.
-  const key = KICK_RE.test(url) ? 'kick:' : YT_RE.test(url) ? 'yt:' : null;
-  if (!key) return alert('Not a YouTube or Kick channel URL'), null;
-  await chrome.storage.sync.set({ [key + ch]: url });
-  return url;
-}
-
-const findPlayer = () => document.querySelector('.video-player__container') || document.querySelector('.video-player');
+// null for the mini-player Twitch keeps in the corner when you browse away from a channel.
+const findPlayer = () => {
+  const p = document.querySelector('.video-player__container') || document.querySelector('.video-player');
+  return p?.closest('[class*="player__border--mini"]') ? null : p;
+};
 
 // The first of ch's saved channels that's live, as [url, embed src], or [] if none is.
 // auto: swapping because we remembered this channel, so stay quiet if it isn't live.
 async function liveSrc(ch, auto) {
-  const { urls } = await saved(ch);
+  const { urls } = await saved(ch); // last used first
   const srcs = await Promise.all(urls.map(u => chrome.runtime.sendMessage(u)));
   const i = srcs.findIndex(Boolean);
   if (i < 0 && urls.length && !auto) alert(`${ch} isn't live right now on ${urls.join(' or ')}`);
@@ -164,8 +222,10 @@ addEventListener('message', e => {
   if (e.data.t2yVol !== ytVol && chrome.runtime?.id) chrome.storage.local.set({ vol: ytVol = e.data.t2yVol });
 });
 
-function show(player, src) {
+function show(player, src, site = null) {
   offer.remove();
+  frame?.remove();
+  playing = site;
   document.querySelector('video')?.pause();
   frame = document.createElement('iframe');
   if (fullPlayer) src = src.replace(/youtube\.com\/embed\/([\w-]{11})\?/, 'youtube.com/watch?v=$1&');
@@ -186,37 +246,37 @@ function show(player, src) {
 // reloading the page brings in the new copy.
 const alive = () => chrome.runtime?.id || location.reload();
 
-async function toggle() {
+function toTwitch() {
   if (!alive()) return;
-  const ch = channel();
-  if (frame) return chrome.storage.sync.remove('auto:' + ch), restore();
-  if (!ch || !findPlayer()) return alert('No Twitch player on this page');
-  if (!(await saved(ch)).urls.length) return change();
-  const [url, src] = await liveSrc(ch);
-  if (!src || frame || channel() !== ch) return; // a click or navigation happened while we were looking it up
-  prefKick = KICK_RE.test(url);
-  show(findPlayer(), src);
+  chrome.storage.sync.remove('auto:' + channel());
+  restore();
+}
+
+// Swap to one site; the channel opens there next time.
+async function swap(site) {
+  if (!alive()) return;
+  onNav(); // clicked just after moving to another channel: these buttons were the last one's
+  const ch = channel(), url = urls?.[site], was = frame;
+  if (!url) return;
+  const src = await chrome.runtime.sendMessage(url);
+  const player = findPlayer();
+  if (channel() !== ch || frame !== was || !player) return; // a click or navigation happened while we were looking it up
+  if (!src) return alert(`${ch} isn't live right now on ${url}`);
+  show(player, src, site);
   chrome.storage.sync.set({ ['auto:' + ch]: url });
 }
 
-// Nothing saved yet, or right-click on the button: ask for YouTube or Kick and the URL, and swap to that channel (saved
-// for next time) or one video (this time only), e.g. when the channel runs several lives and the wrong one played.
-async function change() {
+// The popup's button: back to Twitch, or whichever saved site is live, the one used last first.
+async function toggle() {
   if (!alive()) return;
   const ch = channel();
+  if (frame) return toTwitch();
   if (!ch || !findPlayer()) return alert('No Twitch player on this page');
-  const url = await addUrl(ch, (await saved(ch)).urls);
-  if (!url || channel() !== ch) return;
-  const vid = url.match(VIDEO_RE)?.[1];
-  const src = vid ? `https://www.youtube.com/embed/${vid}?autoplay=1` : await chrome.runtime.sendMessage(url);
-  if (!src) return alert(`${ch} isn't live right now on ${url}`);
-  const player = findPlayer();
-  if (channel() !== ch || !player) return;
-  frame?.remove();
-  if (!vid) prefKick = KICK_RE.test(url);
-  unsaved &&= !!vid;
-  show(player, src);
-  if (!vid) chrome.storage.sync.set({ ['auto:' + ch]: url });
+  if (!(await saved(ch)).urls.length) return settings();
+  const [url, src] = await liveSrc(ch);
+  if (!src || frame || channel() !== ch) return;
+  show(findPlayer(), src, KICK_RE.test(url) ? 'kick' : 'yt');
+  chrome.storage.sync.set({ ['auto:' + ch]: url });
 }
 
 // Channels left on YouTube last time: look the stream up as the page starts loading, keep Twitch hidden
@@ -239,19 +299,17 @@ async function checkAuto() {
   if (!alive()) return;
   const ch = channel();
   if (!ch) return;
+  refresh();
   const { urls, auto } = await saved(ch);
   if (channel() !== ch) return;
-  prefKick = KICK_RE.test(urls[0]);
-  unsaved = !urls.length;
-  label();
   if (!auto) return suggest(ch, urls.length);
   document.documentElement.appendChild(hold);
   document.querySelector('video')?.pause(); // Twitch may already be playing this channel; hold only hides it
-  const [, src] = await liveSrc(ch, true);
+  const [url, src] = await liveSrc(ch, true);
   let player;
   while (src && !frame && channel() === ch && !(player = findPlayer())) await new Promise(r => setTimeout(r, 100));
   hold.remove();
-  if (player && !frame && channel() === ch) show(player, src);
+  if (player && !frame && channel() === ch) show(player, src, KICK_RE.test(url) ? 'kick' : 'yt');
   else if (!frame) document.querySelector('video')?.play();
 }
 
@@ -282,9 +340,7 @@ async function suggest(ch, hasSaved) {
       const player = findPlayer();
       if (!alive() || !player || channel() !== ch) return offer.remove();
       await chrome.storage.sync.set({ ...found, ['auto:' + ch]: url });
-      prefKick = !!i;
-      unsaved = false;
-      show(player, srcs[i]);
+      show(player, srcs[i], i ? 'kick' : 'yt');
     };
     return [b];
   });
@@ -329,7 +385,7 @@ checkAuto();
 // Also run from the play listener: Twitch starts the new channel before the 1s tick would notice the nav.
 function onNav() {
   if (location.pathname === last) return;
-  last = location.pathname; sortByViewers(); restore(); checkAuto();
+  last = location.pathname; sortByViewers(); urls = null; restore(); checkAuto();
 }
 setInterval(() => {
   mountButton();
