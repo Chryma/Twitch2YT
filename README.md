@@ -25,13 +25,13 @@ To update, replace the folder with the new version and click the reload icon on 
 - If you leave a channel on YouTube, it opens straight into YouTube the next time you visit it. Switching back to Twitch turns that off.
 - The popup lists your saved channels. Click a channel to edit it, or click ✕ to remove it. Saved channels sync through your browser account.
 
-YouTube and Kick share one remembered volume. Kick plays at the streamer's full quality (usually 1080p60). Kick's embed normally stops at 720p; the extension lifts that. It has no quality menu, so on a slow connection it buffers rather than dropping quality.
+YouTube and Kick share one remembered volume. Kick plays at the streamer's full quality (usually 1080p60). Kick's embed normally stops at 720p; the extension lifts that. It has no quality menu, so on a slow connection it buffers rather than dropping quality. Its controls hide as soon as the mouse leaves the player.
 
 ## Extras in the YouTube player
 
 - Plays at the best available quality, up to 1440p. That takes YouTube's full player, because its embed player stops at 1080p; turn off "Full YouTube player" in the popup to use the lighter embed instead.
 - The player controls hide after 1 second without mouse movement.
-- Scroll over the player to change the volume in 2% steps.
+- Scroll over the player to change the volume in 2% steps (Kick too).
 - Pausing and then playing a YouTube live jumps back to live (turn off "Resume from live" in the popup to carry on where you paused). Scrubbing to another spot while paused keeps that spot.
 
 ## Also

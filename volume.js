@@ -28,6 +28,20 @@ if ((location.search + window.name).includes('&t2y')) {
   }
   // Tell content.js once this page has painted (black, with our spinner on YouTube), so it can show the frame.
   requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage('t2y:painted', 'https://www.twitch.tv')));
+  // The "Volume 34%" label while scrolling, for embed.js and kick.js.
+  const osd = document.createElement('div');
+  osd.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;' +
+    'padding:6px 14px;border-radius:6px;background:rgba(0,0,0,.7);color:#fff;font:600 18px sans-serif;' +
+    'pointer-events:none;opacity:0;transition:opacity .3s';
+  let osdTimer;
+  window.t2yShowVolume = (player, vol) => {
+    if (!osd.isConnected) player.appendChild(osd);
+    osd.textContent = `Volume ${vol}%`;
+    osd.style.opacity = 1;
+    clearTimeout(osdTimer);
+    osdTimer = setTimeout(() => { osd.style.opacity = 0; }, 1000);
+  };
+
   const saved = +(q.get('vol') ?? 10);
   let touched = false;
   for (const t of ['wheel', 'mousedown', 'keydown']) addEventListener(t, () => { touched = true; }, true);
@@ -46,7 +60,8 @@ if ((location.search + window.name).includes('&t2y')) {
     if (!(e.target instanceof HTMLMediaElement)) return;
     const p = document.getElementById('movie_player'); // YouTube's player; Kick has none, its <video> is the volume
     if (touched) {
-      if (t === 'volumechange') parent.postMessage({ t2yVol: p?.getVolume ? p.getVolume() : Math.round(e.target.volume * 100) }, 'https://www.twitch.tv');
+      // Kick sets the <video> to 0 while muted: that's not a level to come back to next time.
+      if (t === 'volumechange' && (p || !e.target.muted)) parent.postMessage({ t2yVol: p?.getVolume ? p.getVolume() : Math.round(e.target.volume * 100) }, 'https://www.twitch.tv');
       return;
     }
     e.target.volume = e.target.volume; // a new <video> starts at 1.0 without going through the setter

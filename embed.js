@@ -123,11 +123,6 @@ if (window.t2yOptions) {
   }
 
   // Scroll over the player to change volume, like the Twitch scroll-volume extension (it can't see into our frame).
-  const osd = document.createElement('div');
-  osd.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;' +
-    'padding:6px 14px;border-radius:6px;background:rgba(0,0,0,.7);color:#fff;font:600 18px sans-serif;' +
-    'pointer-events:none;opacity:0;transition:opacity .3s';
-  let osdTimer;
   addEventListener('wheel', e => {
     const p = document.getElementById('movie_player');
     if (!p?.setVolume) return;
@@ -135,11 +130,7 @@ if (window.t2yOptions) {
     const vol = Math.max(0, Math.min(100, p.getVolume() + (e.deltaY < 0 ? 2 : -2)));
     p.unMute();
     p.setVolume(vol);
-    if (!osd.isConnected) p.appendChild(osd); // in the player: watch.js hides everything outside it
-    osd.textContent = `Volume ${vol}%`;
-    osd.style.opacity = 1;
-    clearTimeout(osdTimer);
-    osdTimer = setTimeout(() => { osd.style.opacity = 0; }, 1000);
+    window.t2yShowVolume(p, vol); // in the player: watch.js hides everything outside it
     wake();
   }, { capture: true, passive: false });
 }
