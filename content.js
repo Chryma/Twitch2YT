@@ -53,11 +53,18 @@ document.documentElement.appendChild(document.createElement('style')).textConten
 @keyframes t2y-spin{to{transform:rotate(360deg)}}
 .t2y-offer{position:fixed;top:58px;right:16px;z-index:5000;display:flex;align-items:center;gap:4px;padding:8px 8px 8px 12px;border-radius:6px;
   background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 16px #0009;font:13px Inter,Roobert,sans-serif}.t2y-offer .t2y-btn{margin-left:4px}
-.t2y-ask{margin:auto;padding:18px;border:0;border-radius:8px;background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 24px #000c;font:600 15px Inter,Roobert,sans-serif}
+.t2y-ask{box-sizing:border-box;max-width:406px;margin:auto;padding:18px;border:0;border-radius:8px;background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 24px #000c;font:600 15px Inter,Roobert,sans-serif}
 .t2y-ask::backdrop{background:#0009}
 .t2y-ask form{display:grid;grid-template-columns:20px 340px;align-items:center;gap:10px;margin-top:14px}.t2y-ask svg{width:20px;height:20px}
 .t2y-ask input{height:36px;padding:0 10px;border:1px solid #8886;border-radius:4px;background:var(--color-background-input,#0e0e10);color:inherit;font:400 14px Inter,Roobert,sans-serif}
-.t2y-ask div{grid-column:2;display:flex;gap:8px}.t2y-ask .t2y-btn{margin:0;height:36px;padding:0 14px}`;
+.t2y-ask div{grid-column:2;display:flex;gap:8px}.t2y-ask .t2y-btn{margin:0;height:36px;padding:0 14px}
+.t2y-ask .t2y-find{display:flex}.t2y-find input{flex:1;min-width:0}
+.t2y-ask .t2y-lives{display:block;width:370px;max-height:min(300px,40vh);overflow-y:auto;margin:10px 0 18px;font-weight:400;font-size:13px}
+.t2y-live{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:0;border-radius:4px;background:none;color:inherit;font:400 12px Inter,Roobert,sans-serif;text-align:left;cursor:pointer}
+.t2y-live:hover,.t2y-live:focus-visible{background:var(--color-background-button-secondary-default,#53535f61)}
+.t2y-live img{width:80px;height:45px;flex:none;object-fit:contain;border-radius:3px;background:#000}
+.t2y-live>span{flex:1;min-width:0}.t2y-live span span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
+.t2y-live span b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}`;
 
 // One button per saved site (minus the one playing), Twitch while swapped, and the cog that sets the URLs.
 const bar = document.createElement('div');
@@ -81,7 +88,7 @@ function label() {
   if (frame) to.unshift([TW_ICON, 'Twitch', 'Back to the Twitch stream', toTwitch]);
   // Short names once there are two, so they fit beside Twitch's search box.
   bar.replaceChildren(...to.map(([icon, name, ...rest]) => button(icon, to.length > 1 ? name : 'Switch to ' + name, ...rest)),
-    button(COG_ICON, to.length ? '' : 'Add YouTube / Kick', 'Set this streamer\'s YouTube and Kick URLs', settings));
+    button(COG_ICON, to.length ? '' : 'Find on YouTube / Kick', 'Find this streamer\'s live, or set their YouTube and Kick URLs', () => settings()));
 }
 
 function mountButton() {
@@ -137,9 +144,57 @@ function toUrl(site, text) {
   return url.match(re)?.[0] || null;
 }
 
-// The cog: a box with this streamer's YouTube and Kick URLs. An empty one has no button. A YouTube video link plays just
-// that video, this time only (e.g. the channel runs several lives and the wrong one played); the saved URL stays.
-async function settings() {
+// The search half of the cog's box, for streamers who go by another name there: streams live now on either site that match
+// their Twitch name, or whatever is typed instead. Picking one saves its channel for ch and plays it.
+function finder(ch, box) {
+  const form = document.createElement('form');
+  form.className = 't2y-find';
+  const input = form.appendChild(document.createElement('input'));
+  input.value = ch;
+  input.setAttribute('aria-label', 'Search live streams');
+  const go = form.appendChild(document.createElement('button'));
+  go.className = 't2y-btn';
+  go.textContent = 'Search';
+  const lives = document.createElement('div');
+  lives.className = 't2y-lives';
+  lives.setAttribute('role', 'status');
+  let latest = 0;
+  form.onsubmit = async e => {
+    e?.preventDefault();
+    const text = input.value.trim(), n = ++latest;
+    if (!text || !alive()) return;
+    lives.textContent = 'Searching YouTube and Kick…';
+    const found = await chrome.runtime.sendMessage({ find: text }).catch(() => null);
+    if (n !== latest) return; // searched again meanwhile
+    if (!found?.length) return lives.textContent = found ? `Nothing live matches "${text}". Try another name, or a word from their stream title.` : 'Search failed. Try again.';
+    lives.replaceChildren(...found.map(r => {
+      const b = document.createElement('button');
+      b.className = 't2y-live';
+      b.title = r.url;
+      const img = b.appendChild(document.createElement('img'));
+      img.alt = '';
+      img.src = r.img;
+      const words = b.appendChild(document.createElement('span'));
+      words.appendChild(document.createElement('b')).textContent = r.name;
+      for (const t of [r.title, r.info]) if (t) words.appendChild(document.createElement('span')).textContent = t;
+      b.append(SITES[r.site].icon.cloneNode(true));
+      b.onclick = async () => {
+        box.close();
+        if (!alive() || channel() !== ch) return;
+        await chrome.storage.sync.set({ [`${r.site}:${ch}`]: r.url, ['auto:' + ch]: r.url });
+        if (channel() === ch && findPlayer()) show(findPlayer(), r.src, r.site);
+      };
+      return b;
+    }));
+  };
+  form.onsubmit();
+  return [form, lives];
+}
+
+// The cog: a box that finds this streamer's live (see finder), with their YouTube and Kick URLs below. An empty one has no
+// button. A YouTube video link plays just that video, this time only (e.g. the channel runs several lives and the wrong one
+// played); the saved URL stays. note: why it opened by itself, when the saved channels turned out not to be live.
+async function settings(note) {
   if (!alive()) return;
   const ch = channel();
   if (!ch) return;
@@ -184,7 +239,7 @@ async function settings() {
     await chrome.storage.sync.set(set);
     if (video && channel() === ch && findPlayer()) show(findPlayer(), `https://www.youtube.com/embed/${video}?autoplay=1`);
   };
-  box.append(`${ch}'s other streams`, form);
+  box.append(note || `Find ${ch}'s stream`, ...finder(ch, box), 'Or set their channels', form);
   // Keep typing away from Twitch's shortcuts; it also cancels the browser's own Esc.
   box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') box.close(); };
   box.onclose = () => box.remove();
@@ -198,13 +253,15 @@ const findPlayer = () => {
   return p?.closest('[class*="player__border--mini"]') ? null : p;
 };
 
+const notLive = (ch, urls) => `${ch} isn't live on ${urls.map(u => u.replace(/^https?:\/\/(www\.)?/i, '')).join(' or ')}. Is it one of these?`;
+
 // The first of ch's saved channels that's live, as [url, embed src], or [] if none is.
-// auto: swapping because we remembered this channel, so stay quiet if it isn't live.
+// auto: swapping because we remembered this channel, so stay quiet if it isn't live. Otherwise offer to find it.
 async function liveSrc(ch, auto) {
   const { urls } = await saved(ch); // last used first
   const srcs = await Promise.all(urls.map(u => chrome.runtime.sendMessage(u)));
   const i = srcs.findIndex(Boolean);
-  if (i < 0 && urls.length && !auto) alert(`${ch} isn't live right now on ${urls.join(' or ')}`);
+  if (i < 0 && urls.length && !auto) settings(notLive(ch, urls));
   return i < 0 ? [] : [urls[i], srcs[i]];
 }
 
@@ -261,7 +318,7 @@ async function swap(site) {
   const src = await chrome.runtime.sendMessage(url);
   const player = findPlayer();
   if (channel() !== ch || frame !== was || !player) return; // a click or navigation happened while we were looking it up
-  if (!src) return alert(`${ch} isn't live right now on ${url}`);
+  if (!src) return settings(notLive(ch, [url]));
   show(player, src, site);
   chrome.storage.sync.set({ ['auto:' + ch]: url });
 }

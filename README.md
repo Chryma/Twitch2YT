@@ -15,9 +15,11 @@ To update, replace the folder with the new version and click the reload icon on 
 
 ## Use
 
-- On any Twitch channel, click the **cog** in the top nav (next to the ⋮ menu) and fill in the streamer's YouTube URL, Kick URL, or both. A YouTube `@handle` or a plain Kick name works too. If the Twitch page links to one, it's filled in for you.
-- You get a button for each one you filled in: **YouTube**, **Kick**, or both. Click one to switch to it. Clear a box to remove its button.
-- The extension popup's **Swap this stream** plays whichever is live, trying the one you used last first.
+- On any Twitch channel, click the **cog** in the top nav (next to the ⋮ menu). It searches YouTube and Kick for streams that are live right now and match the streamer's Twitch name. Click one to save that channel and switch to it.
+- If they stream under a different name, type that name, or a word from the stream title, in the search box. Kick's search only matches channel names.
+- Or fill in the streamer's YouTube URL, Kick URL, or both yourself, below the search. A YouTube `@handle` or a plain Kick name works too. If the Twitch page links to one, it's filled in for you.
+- You get a button for each one you saved: **YouTube**, **Kick**, or both. Click one to switch to it. Clear a box to remove its button.
+- The extension popup's **Swap this stream** plays whichever is live, trying the one you used last first. If the saved channels aren't live, the search opens instead.
 - The first time you open a channel you haven't set up, it checks once whether YouTube's `@<same name>` or `kick.com/<same name>` is live, and if so offers to switch in a small box at the top right. Each channel is only checked once, live or not, so after that use the cog or the popup.
 - While you're switched, a **Twitch** button takes you back, and the other site's button goes straight there.
 - Put a YouTube video link in the cog's YouTube box to play just that stream, this time only (for channels running several lives at once; normally it picks the one with the most viewers). Your saved YouTube channel stays.
@@ -41,9 +43,9 @@ Twitch category pages open sorted by **highest viewers** instead of "Recommended
 ## Permissions
 
 - `twitch.tv`: adds the button and the YouTube player.
-- `youtube.com`: checks whether a channel is live (`/live`) and controls the embedded player.
-- `kick.com`: checks whether a Kick channel is live.
+- `youtube.com`: checks whether a channel is live (`/live`), searches for live streams, and controls the embedded player.
+- `kick.com`: checks whether a Kick channel is live, and searches for channels.
 - `declarativeNetRequest`: lets a YouTube watch page load inside Twitch, which YouTube normally refuses. It applies only to youtube.com/watch inside twitch.tv.
 - `storage`: remembers your channel mappings.
 
-Nothing is sent anywhere except Twitch, YouTube and Kick.
+Nothing is sent anywhere except Twitch, YouTube and Kick. Opening the cog's box sends the Twitch channel's name to YouTube and Kick as a search.
