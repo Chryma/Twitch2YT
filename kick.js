@@ -1,4 +1,4 @@
-// Runs inside our Kick player at document_start (page world): best quality, scroll volume, controls that hide at once.
+// Runs inside our Kick player at document_start (page world): best quality, scroll volume, click to pause, controls that hide at once.
 // Quality: Kick's embed limits itself to 720p unless it's on one partner site, though the stream itself is sent at the
 // streamer's full quality. The limit is one message to Kick's video worker (setAutoMaxQuality); send "use the best quality"
 // instead. If Kick renames it, the embed is just 720p again.
@@ -52,6 +52,17 @@ if ((location.search + window.name).includes('&t2y')) {
     setVolume(v, level);
     window.t2yShowVolume(v.parentElement, level); // the part Kick makes fullscreen
   }, { capture: true, passive: false });
+
+  // Click the picture to pause or play, like YouTube and Twitch: press Kick's own button, so its icon follows.
+  const control = e => e.target.closest?.('a, button, [role="slider"]');
+  let pressed; // a volume drag let go over the picture is not a click on it
+  addEventListener('pointerdown', e => { pressed = control(e); }, true);
+  addEventListener('click', e => {
+    const v = document.querySelector('video');
+    if (!v || pressed || control(e)) return;
+    const button = document.querySelector('[data-ds-icon="Pause"], [data-ds-icon="Play"]')?.closest('button');
+    button ? button.click() : v.paused ? v.play() : v.pause();
+  }, true);
 
   // Kick keeps its controls up for a second after the mouse leaves, then fades them. Hide them at once.
   const root = document.documentElement;

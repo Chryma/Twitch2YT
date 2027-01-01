@@ -19,13 +19,24 @@ chrome.runtime.onMessage.addListener((url, _, reply) => {
   return true;
 });
 
-// Live streams matching text, as [{ site, url, src, name, title, info, img }], channels with that name first. null if both searches failed.
+// Live streams matching text, as [{ site, url, src, name, title, info, img }], best match first. null if both searches failed.
 async function findLives(text) {
   const [yt, kick] = await Promise.all([ytLives(text), kickLives(text)].map(p => p.catch(() => null)));
   if (!yt && !kick) return null;
+  return rank(text, [...yt || [], ...kick || []]);
+}
+
+// YouTube fills its results up with loosely related streams. Keep channels with that name, and streams with every word in
+// their name or title; the latter are mostly fans once a channel with exactly that name is there, so then leave them out.
+function rank(text, found) {
   const squash = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  const named = r => squash(r.name).includes(squash(text));
-  return [...yt || [], ...kick || []].sort((a, b) => named(b) - named(a));
+  const want = squash(text), words = text.split(/\s+/).map(squash);
+  const score = r => {
+    const name = squash(r.name), all = name + ' ' + squash(r.title);
+    return name === want ? 3 : name.includes(want) ? 2 : words.every(w => all.includes(w)) ? 1 : 0;
+  };
+  const least = found.some(r => score(r) === 3) ? 2 : 1;
+  return found.filter(r => score(r) >= least).sort((a, b) => score(b) - score(a));
 }
 
 async function ytLives(text) {

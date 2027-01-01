@@ -53,7 +53,7 @@ document.documentElement.appendChild(document.createElement('style')).textConten
 @keyframes t2y-spin{to{transform:rotate(360deg)}}
 .t2y-offer{position:fixed;top:58px;right:16px;z-index:5000;display:flex;align-items:center;gap:4px;padding:8px 8px 8px 12px;border-radius:6px;
   background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 16px #0009;font:13px Inter,Roobert,sans-serif}.t2y-offer .t2y-btn{margin-left:4px}
-.t2y-ask{box-sizing:border-box;max-width:406px;margin:auto;padding:18px;border:0;border-radius:8px;background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 24px #000c;font:600 15px Inter,Roobert,sans-serif}
+.t2y-ask{box-sizing:border-box;max-width:406px;overflow-wrap:anywhere;margin:auto;padding:18px;border:0;border-radius:8px;background:var(--color-background-base,#18181b);color:var(--color-text-base,#efeff1);box-shadow:0 4px 24px #000c;font:600 15px Inter,Roobert,sans-serif}
 .t2y-ask::backdrop{background:#0009}
 .t2y-ask form{display:grid;grid-template-columns:20px 340px;align-items:center;gap:10px;margin-top:14px}.t2y-ask svg{width:20px;height:20px}
 .t2y-ask input{height:36px;padding:0 10px;border:1px solid #8886;border-radius:4px;background:var(--color-background-input,#0e0e10);color:inherit;font:400 14px Inter,Roobert,sans-serif}
